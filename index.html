@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinetic Chronograph — 2D Canvas Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud-bar">
+      <div class="hud-item">
+        <span class="hud-label">SCORE</span>
+        <span id="scoreValue" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">HIGH</span>
+        <span id="highScoreValue" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">INTEGRITY</span>
+        <span id="livesValue" class="hud-value">3</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">STATUS</span>
+        <span id="statusValue" class="hud-value">READY</span>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="900" height="560" aria-label="Kinetic Chronograph 2D Game Canvas"></canvas>
+    </div>
+
+    <footer class="controls-bar">
+      <span><strong>Move:</strong> WASD / Arrow Keys</span>
+      <span><strong>Dash:</strong> Space</span>
+      <span><strong>Pause:</strong> P / Esc</span>
+      <span><strong>Start / Restart:</strong> Enter</span>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
