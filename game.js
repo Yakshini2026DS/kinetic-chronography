@@ -39,6 +39,13 @@
   let feedbackToasts = [];
   let pulses = [];
 
+  const masterBeat = {
+    phase: 0,
+    bpm: 72,
+    windowHalfWidth: 0.16,
+    syncCount: 0,
+  };
+
   const player = {
     x: LOGICAL_WIDTH / 2,
     y: LOGICAL_HEIGHT / 2,
@@ -283,6 +290,10 @@
     return normalizeAngleDiff(c.angle, c.targetAngle) <= c.tolerance;
   }
 
+  function isInBeatWindow() {
+    return Math.abs(masterBeat.phase - 0.5) <= masterBeat.windowHalfWidth;
+  }
+
   function rotateCrank(index, deltaAngle) {
     const c = cranks[index];
     if (!c) return;
@@ -310,17 +321,27 @@
       return;
     }
 
+    if (!isInBeatWindow()) {
+      c.failTimer = 0.6;
+      c.angularVelocity = -c.angularVelocity * 0.4;
+      addPulse(c.cx, c.cy, "#fb923c");
+      emitParticles(c.cx, c.cy, "#fb923c", 14);
+      addToast("OFF BEAT!", c.cx, c.cy - 44, "#fb923c");
+      return;
+    }
+
     c.activeTimer = 2.5;
     c.charge = 0;
     c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
     relay.overdriveTimer = 2.5;
     belt.dir *= -1;
-    score += 150;
+    masterBeat.syncCount += 1;
+    score += 250;
 
     addPulse(c.cx, c.cy, "#34d399");
     addPulse(relay.x, relay.y, "#5eead4");
     emitParticles(relay.x, relay.y, "#34d399", 18);
-    addToast(`${c.label} ALIGNED! +150`, c.cx, c.cy - 44, "#34d399");
+    addToast(`RELAY SYNCED! +250`, c.cx, c.cy - 44, "#34d399");
 
     // Clear hazards near the activated relay station
     for (let i = hazards.length - 1; i >= 0; i--) {
@@ -348,6 +369,7 @@
 
   function updateEnvironment(dt) {
     windTime += dt;
+    masterBeat.phase = (masterBeat.phase + (masterBeat.bpm / 60) * dt) % 1;
     const windFactor = 1 + Math.sin(windTime * 0.7) * 0.22;
 
     for (const streak of windStreaks) {
@@ -754,6 +776,48 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawMasterBeat() {
+    const barW = 280;
+    const barH = 14;
+    const x = (LOGICAL_WIDTH - barW) / 2;
+    const y = 18;
+    const inWindow = isInBeatWindow();
+
+    ctx.save();
+    // Outer brass housing
+    ctx.fillStyle = "rgba(27, 23, 19, 0.9)";
+    ctx.strokeStyle = inWindow ? "#34d399" : "#8c6a38";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sync window zone
+    const winW = barW * (masterBeat.windowHalfWidth * 2);
+    const winX = x + (barW - winW) / 2;
+    ctx.fillStyle = inWindow ? "rgba(52, 211, 153, 0.45)" : "rgba(94, 234, 212, 0.22)";
+    ctx.fillRect(winX, y + 2, winW, barH - 4);
+
+    // Moving timing needle
+    const needleX = x + masterBeat.phase * barW;
+    ctx.fillStyle = inWindow ? "#34d399" : "#f5d076";
+    ctx.beginPath();
+    ctx.roundRect(needleX - 3, y - 3, 6, barH + 6, 3);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = inWindow ? "#34d399" : "#b5a48b";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      inWindow ? `MASTER BEAT • SYNC WINDOW (x${masterBeat.syncCount})` : `MASTER BEAT • WAIT (x${masterBeat.syncCount})`,
+      LOGICAL_WIDTH / 2,
+      y + barH + 14
+    );
+    ctx.restore();
+  }
+
   function drawOverlay(title, subtitle) {
     ctx.fillStyle = "rgba(17, 15, 13, 0.78)";
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
@@ -775,6 +839,7 @@
     drawBlueprintGrid();
     drawWindStreaks();
     drawConduits();
+    drawMasterBeat();
 
     for (const g of gears) drawGear(g);
     cranks.forEach((c, idx) => drawCrank(c, idx));
