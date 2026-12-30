@@ -603,6 +603,23 @@
       return;
     }
 
+    if (levelConfig.number >= 5) {
+      const gustBlocked = lullZones.some(
+        (lz) =>
+          lz.warningTimer <= 0 &&
+          (Math.hypot(lz.x - c.cx, lz.y - c.cy) < lz.r + c.r ||
+            Math.hypot(lz.x - relay.x, lz.y - relay.y) < lz.r + 24)
+      );
+      if (gustBlocked) {
+        c.failTimer = 0.6;
+        momentum = Math.max(0, momentum - 15);
+        addPulse(c.cx, c.cy, "#38bdf8");
+        emitParticles(c.cx, c.cy, "#38bdf8", 14);
+        addToast("GUST INTERRUPTED!", c.cx, c.cy - 44, "#38bdf8");
+        return;
+      }
+    }
+
     c.activeTimer = 2.5;
     c.charge = 0;
     c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
