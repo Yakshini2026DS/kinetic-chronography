@@ -10,12 +10,16 @@
   <main class="game-shell">
     <header class="hud-bar">
       <div class="hud-item">
-        <span class="hud-label">TORQUE</span>
-        <span id="scoreValue" class="hud-value">0</span>
+        <span class="hud-label">LEVEL</span>
+        <span id="levelValue" class="hud-value">1</span>
       </div>
       <div class="hud-item">
-        <span class="hud-label">PEAK</span>
-        <span id="highScoreValue" class="hud-value">0</span>
+        <span class="hud-label">ACTIVATIONS</span>
+        <span id="activationsValue" class="hud-value">0 / 3</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">TORQUE</span>
+        <span id="scoreValue" class="hud-value">0</span>
       </div>
       <div class="hud-item">
         <span class="hud-label">INTEGRITY</span>
@@ -29,6 +33,49 @@
 
     <div class="canvas-wrap">
       <canvas id="gameCanvas" width="900" height="560" aria-label="Kinetic Chronograph 2D Game Canvas"></canvas>
+
+      <div id="menuOverlay" class="victory-overlay" role="dialog" aria-labelledby="menuTitle">
+        <div class="victory-card">
+          <h2 id="menuTitle">KINETIC CHRONOGRAPH</h2>
+          <p class="victory-stats">Align cranks with the Master Beat to synchronize the wind-powered relays.</p>
+          <div class="victory-actions">
+            <button id="playBtn" class="btn btn-primary" type="button">Play</button>
+          </div>
+          <div class="level-select">
+            <span class="hud-label">SELECT LEVEL</span>
+            <div id="levelButtons" class="level-buttons">
+              <button class="btn btn-secondary btn-sm level-btn" data-level="1" type="button">LVL 1</button>
+              <button class="btn btn-secondary btn-sm level-btn" data-level="2" type="button">LVL 2</button>
+              <button class="btn btn-secondary btn-sm level-btn" data-level="3" type="button">LVL 3</button>
+              <button class="btn btn-secondary btn-sm level-btn" data-level="4" type="button">LVL 4</button>
+              <button class="btn btn-secondary btn-sm level-btn" data-level="5" type="button">LVL 5</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="victory-overlay hidden" role="dialog" aria-labelledby="pauseTitle">
+        <div class="victory-card">
+          <h2 id="pauseTitle">PAUSED</h2>
+          <div class="victory-actions">
+            <button id="resumeBtn" class="btn btn-primary" type="button">Resume</button>
+            <button id="pauseRestartBtn" class="btn btn-secondary" type="button">Restart</button>
+            <button id="pauseMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameOverOverlay" class="victory-overlay hidden" role="dialog" aria-labelledby="gameOverTitle">
+        <div class="victory-card">
+          <h2 id="gameOverTitle" style="color: #f43f5e;">SYSTEM HALTED</h2>
+          <p id="gameOverStats" class="victory-stats">Final Torque: 0</p>
+          <div class="victory-actions">
+            <button id="gameOverRestartBtn" class="btn btn-primary" type="button">Restart</button>
+            <button id="gameOverMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
       <div id="victoryOverlay" class="victory-overlay hidden" role="dialog" aria-labelledby="victoryTitle">
         <div class="victory-card">
           <h2 id="victoryTitle">LEVEL 1 COMPLETE!</h2>
@@ -36,6 +83,7 @@
           <div class="victory-actions">
             <button id="retryBtn" class="btn btn-secondary" type="button">Retry</button>
             <button id="nextLevelBtn" class="btn btn-primary" type="button">Next Level</button>
+            <button id="victoryMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
           </div>
         </div>
       </div>
@@ -48,6 +96,7 @@
       <span><strong>Rotate:</strong> Drag / Wheel / Q &amp; E</span>
       <span><strong>Activate:</strong> F / Right-Click</span>
       <span><strong>Pause:</strong> P / Esc</span>
+      <button id="soundToggleBtn" class="btn btn-secondary btn-sm" type="button">Sound: ON</button>
     </footer>
   </main>
 

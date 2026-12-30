@@ -4,15 +4,88 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelEl = document.getElementById("levelValue");
+  const activationsEl = document.getElementById("activationsValue");
   const scoreEl = document.getElementById("scoreValue");
-  const highScoreEl = document.getElementById("highScoreValue");
   const livesEl = document.getElementById("livesValue");
   const statusEl = document.getElementById("statusValue");
+  const menuOverlay = document.getElementById("menuOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const gameOverStatsEl = document.getElementById("gameOverStats");
   const victoryOverlay = document.getElementById("victoryOverlay");
   const victoryTitleEl = document.getElementById("victoryTitle");
   const victoryStatsEl = document.getElementById("victoryStats");
+  const playBtn = document.getElementById("playBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+  const gameOverRestartBtn = document.getElementById("gameOverRestartBtn");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
   const retryBtn = document.getElementById("retryBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+  const soundToggleBtn = document.getElementById("soundToggleBtn");
+  const levelBtns = document.querySelectorAll(".level-btn");
+
+  // Web Audio API Mechanical Sound Synthesizer
+  let soundEnabled = true;
+  let audioCtx = null;
+  let lastCrankTickTime = 0;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type = "triangle", gainVal = 0.08, endFreq = freq) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ac.currentTime);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), ac.currentTime + duration);
+    }
+    gain.gain.setValueAtTime(gainVal, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + duration);
+  }
+
+  const sfx = {
+    crankTick() {
+      const now = performance.now();
+      if (now - lastCrankTickTime < 55) return;
+      lastCrankTickTime = now;
+      playTone(320, 0.04, "square", 0.03, 180);
+    },
+    activateSuccess() {
+      playTone(440, 0.14, "triangle", 0.09, 660);
+      setTimeout(() => playTone(660, 0.18, "sine", 0.08, 880), 60);
+    },
+    activateFail() {
+      playTone(150, 0.18, "sawtooth", 0.08, 85);
+    },
+    gustWarning() {
+      playTone(260, 0.22, "sine", 0.05, 390);
+    },
+    victory() {
+      playTone(523, 0.14, "triangle", 0.09);
+      setTimeout(() => playTone(659, 0.14, "triangle", 0.09), 110);
+      setTimeout(() => playTone(784, 0.26, "triangle", 0.1), 220);
+    },
+  };
 
   const LOGICAL_WIDTH = 900;
   const LOGICAL_HEIGHT = 560;
@@ -434,9 +507,32 @@
     pulses.push({ x, y, r: 10, maxR: 130, color, life: 0.5, maxLife: 0.5 });
   }
 
+  function hideAllOverlays() {
+    if (menuOverlay) menuOverlay.classList.add("hidden");
+    if (pauseOverlay) pauseOverlay.classList.add("hidden");
+    if (gameOverOverlay) gameOverOverlay.classList.add("hidden");
+    if (victoryOverlay) victoryOverlay.classList.add("hidden");
+  }
+
+  function showMainMenu() {
+    state = GAME_STATE.MENU;
+    hideAllOverlays();
+    if (menuOverlay) menuOverlay.classList.remove("hidden");
+    updateHud();
+  }
+
+  function triggerGameOver() {
+    state = GAME_STATE.GAME_OVER;
+    hideAllOverlays();
+    if (gameOverStatsEl) gameOverStatsEl.textContent = `Final Torque: ${score}`;
+    if (gameOverOverlay) gameOverOverlay.classList.remove("hidden");
+    updateHud();
+  }
+
   function updateHud() {
+    if (levelEl) levelEl.textContent = `${levelConfig.number}`;
+    if (activationsEl) activationsEl.textContent = `${masterBeat.syncCount} / ${levelConfig.targetSyncs}`;
     scoreEl.textContent = String(score);
-    highScoreEl.textContent = String(highScore);
     livesEl.textContent = String(lives);
     statusEl.textContent = state === GAME_STATE.PLAYING ? "ACTIVE" : state.replace("_", " ");
   }
@@ -457,7 +553,7 @@
     momentum = 100;
 
     setupLevel(levelConfig.number);
-    victoryOverlay.classList.add("hidden");
+    hideAllOverlays();
 
     player.x = LOGICAL_WIDTH / 2;
     player.y = LOGICAL_HEIGHT / 2;
@@ -483,17 +579,28 @@
   function togglePause() {
     if (state === GAME_STATE.PLAYING) {
       state = GAME_STATE.PAUSED;
+      if (pauseOverlay) pauseOverlay.classList.remove("hidden");
     } else if (state === GAME_STATE.PAUSED) {
       state = GAME_STATE.PLAYING;
+      if (pauseOverlay) pauseOverlay.classList.add("hidden");
     }
     updateHud();
   }
 
   function spawnCore() {
     const margin = 55;
+    let x = LOGICAL_WIDTH / 2;
+    let y = LOGICAL_HEIGHT / 2;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      x = margin + Math.random() * (LOGICAL_WIDTH - margin * 2);
+      y = margin + Math.random() * (LOGICAL_HEIGHT - margin * 2);
+      const nearCrank = cranks.some((c) => Math.hypot(x - c.cx, y - c.cy) < c.r + 36);
+      const nearRelay = relayStations.some((r) => Math.hypot(x - r.x, y - r.y) < 42);
+      if (!nearCrank && !nearRelay) break;
+    }
     cores.push({
-      x: margin + Math.random() * (LOGICAL_WIDTH - margin * 2),
-      y: margin + Math.random() * (LOGICAL_HEIGHT - margin * 2),
+      x,
+      y,
       radius: 10,
       pulse: Math.random() * Math.PI * 2,
     });
@@ -575,6 +682,7 @@
     const pinX = c.cx + Math.cos(c.angle) * c.r;
     const pinY = c.cy + Math.sin(c.angle) * c.r;
     emitParticles(pinX, pinY, "#f5d076", 2);
+    sfx.crankTick();
   }
 
   function activateMechanism(index) {
@@ -590,6 +698,7 @@
       addPulse(c.cx, c.cy, "#f43f5e");
       emitParticles(c.cx, c.cy, "#f43f5e", 14);
       addToast("MISALIGNED!", c.cx, c.cy - 44, "#f43f5e");
+      sfx.activateFail();
       return;
     }
 
@@ -600,6 +709,7 @@
       addPulse(c.cx, c.cy, "#fb923c");
       emitParticles(c.cx, c.cy, "#fb923c", 14);
       addToast("OFF BEAT!", c.cx, c.cy - 44, "#fb923c");
+      sfx.activateFail();
       return;
     }
 
@@ -616,6 +726,7 @@
         addPulse(c.cx, c.cy, "#38bdf8");
         emitParticles(c.cx, c.cy, "#38bdf8", 14);
         addToast("GUST INTERRUPTED!", c.cx, c.cy - 44, "#38bdf8");
+        sfx.activateFail();
         return;
       }
     }
@@ -652,9 +763,16 @@
     if (isComplete && !levelConfig.completed) {
       levelConfig.completed = true;
       state = GAME_STATE.VICTORY;
-      victoryTitleEl.textContent = `LEVEL ${levelConfig.number} COMPLETE!`;
+      victoryTitleEl.textContent =
+        levelConfig.number >= 5
+          ? "MASTER CHRONOGRAPH COMPLETE!"
+          : `LEVEL ${levelConfig.number} COMPLETE!`;
       victoryStatsEl.textContent = `Successful Activations: ${masterBeat.syncCount} / ${levelConfig.targetSyncs} • Torque: ${score}`;
+      if (nextLevelBtn) {
+        nextLevelBtn.textContent = levelConfig.number >= 5 ? "Play Again (LVL 1)" : "Next Level";
+      }
       victoryOverlay.classList.remove("hidden");
+      sfx.victory();
       updateHud();
     }
 
@@ -662,6 +780,7 @@
     addPulse(relay.x, relay.y, "#5eead4");
     emitParticles(relay.x, relay.y, "#34d399", 18);
     addToast(`RELAY SYNCED! +250`, c.cx, c.cy - 44, "#34d399");
+    sfx.activateSuccess();
 
     // Clear hazards near the activated relay station
     for (let i = hazards.length - 1; i >= 0; i--) {
@@ -753,6 +872,7 @@
           warningTimer: 1.6,
           activeTimer: 7.5,
         });
+        sfx.gustWarning();
         spawnLullTimer = levelConfig.number >= 4 ? 4.5 : 7.5;
       }
     }
@@ -809,8 +929,7 @@
     if (levelConfig.number >= 4) {
       momentum = Math.max(0, momentum - 2.2 * dt);
       if (momentum <= 0) {
-        state = GAME_STATE.GAME_OVER;
-        updateHud();
+        triggerGameOver();
         return;
       }
     }
@@ -906,7 +1025,7 @@
           emitParticles(player.x, player.y, "#e05a36", 18);
           addToast("HULL HIT!", player.x, player.y - 20, "#e05a36");
           if (lives <= 0) {
-            state = GAME_STATE.GAME_OVER;
+            triggerGameOver();
           }
           updateHud();
         }
@@ -1348,13 +1467,26 @@
 
   function drawTrainingGuide() {
     if (state !== GAME_STATE.PLAYING) return;
-    const crank = cranks[0];
-    const aligned = isCrankAligned(crank);
-    let hint = "STEP 1: Rotate CRANK A (Drag, Scroll, or Q/E) to align with the gold notch.";
-    if (levelConfig.completed) {
-      hint = "TRAINING COMPLETE! Keep practicing or press P to pause.";
-    } else if (aligned) {
-      hint = "STEP 2: Wait for the Master Beat needle in the green zone, then press F or Right-Click!";
+    let hint = "";
+    let color = "#f5d076";
+
+    if (levelConfig.number === 1) {
+      const crank = cranks[0];
+      const aligned = isCrankAligned(crank);
+      hint = "STEP 1: Rotate CRANK A (Drag, Scroll, or Q/E) to align with the gold notch.";
+      if (levelConfig.completed) {
+        hint = "TRAINING COMPLETE! Keep practicing or press P to pause.";
+        color = "#34d399";
+      } else if (aligned) {
+        hint = "STEP 2: Wait for the Master Beat needle in the green zone, then press F or Right-Click!";
+        color = "#5eead4";
+      }
+    } else if (levelConfig.number >= 5) {
+      const syncedCount = relayStations.filter((r) => r.synced).length;
+      hint = `FINAL OBJECTIVE: Synchronize all 3 relays (${syncedCount}/3 complete) • Maintain Momentum & Avoid Gusts`;
+      color = syncedCount === 3 ? "#34d399" : "#f5d076";
+    } else {
+      return;
     }
 
     ctx.save();
@@ -1366,7 +1498,7 @@
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = levelConfig.completed ? "#34d399" : aligned ? "#5eead4" : "#f5d076";
+    ctx.fillStyle = color;
     ctx.font = "600 13px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(hint, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 24);
@@ -1548,13 +1680,14 @@
   });
 
   canvas.addEventListener("mousedown", (e) => {
+    if (state !== GAME_STATE.PLAYING) return;
     const pos = getCanvasCoords(e.clientX, e.clientY);
     const idx = cranks.findIndex(
       (c) => Math.hypot(pos.x - c.cx, pos.y - c.cy) <= c.r + 22
     );
     if (idx !== -1) {
       selectedCrankIndex = idx;
-      if (e.button === 2 && state === GAME_STATE.PLAYING) {
+      if (e.button === 2) {
         activateMechanism(idx);
         return;
       }
@@ -1611,14 +1744,38 @@
 
   window.addEventListener("resize", resizeCanvas);
 
+  if (playBtn) playBtn.addEventListener("click", () => { setupLevel(1); startGame(); });
+  levelBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lvl = Number(btn.dataset.level || 1);
+      setupLevel(lvl);
+      startGame();
+    });
+  });
+
+  if (resumeBtn) resumeBtn.addEventListener("click", () => togglePause());
+  if (pauseRestartBtn) pauseRestartBtn.addEventListener("click", () => startGame());
+  if (pauseMenuBtn) pauseMenuBtn.addEventListener("click", () => showMainMenu());
+  if (gameOverRestartBtn) gameOverRestartBtn.addEventListener("click", () => startGame());
+  if (gameOverMenuBtn) gameOverMenuBtn.addEventListener("click", () => showMainMenu());
+  if (victoryMenuBtn) victoryMenuBtn.addEventListener("click", () => showMainMenu());
+
   retryBtn.addEventListener("click", () => {
     startGame();
   });
 
   nextLevelBtn.addEventListener("click", () => {
-    setupLevel(levelConfig.number + 1);
+    const nextLvl = levelConfig.number >= 5 ? 1 : levelConfig.number + 1;
+    setupLevel(nextLvl);
     startGame();
   });
+
+  if (soundToggleBtn) {
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    });
+  }
 
   initWind();
   resizeCanvas();

@@ -41,7 +41,7 @@ body {
 
 .hud-bar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
   background: rgba(15, 13, 10, 0.78);
   border: 1px solid var(--border);
@@ -166,4 +166,23 @@ body {
 .btn-secondary {
   background: #2b231b;
   color: var(--text);
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.level-select {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.level-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
