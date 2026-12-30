@@ -190,11 +190,11 @@
         { x: 105, y: 300, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A" },
         { x: 795, y: 300, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B" },
       ];
-    } else {
-      levelConfig.name = `LEVEL ${levelNum}: TWIN RELAYS`;
+    } else if (levelNum === 3) {
+      levelConfig.name = "LEVEL 3: TWIN RELAYS";
       levelConfig.targetSyncs = 4;
-      masterBeat.bpm = Math.min(96, 76 + (levelNum - 3) * 8);
-      masterBeat.windowHalfWidth = Math.max(0.14, 0.17 - (levelNum - 3) * 0.015);
+      masterBeat.bpm = 76;
+      masterBeat.windowHalfWidth = 0.17;
 
       cranks = [
         {
@@ -243,6 +243,81 @@
       relayStations = [
         { x: 120, y: 360, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A", beatCenter: 0.28, windowHalfWidth: 0.13, syncCount: 0, targetSyncs: 2 },
         { x: 780, y: 360, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B", beatCenter: 0.72, windowHalfWidth: 0.13, syncCount: 0, targetSyncs: 2 },
+      ];
+    } else {
+      levelConfig.name = `LEVEL ${levelNum}: STORM CHALLENGE`;
+      levelConfig.targetSyncs = 6;
+      masterBeat.bpm = Math.min(112, 92 + (levelNum - 4) * 6);
+      masterBeat.windowHalfWidth = 0.11;
+
+      cranks = [
+        {
+          id: 1,
+          label: "CRANK A",
+          cx: 130,
+          cy: 125,
+          r: 28,
+          rodLen: 100,
+          angle: 0,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.3,
+          tolerance: 0.26,
+          speed: 0.48,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 0,
+          conveyorIndex: 0,
+        },
+        {
+          id: 2,
+          label: "CRANK B",
+          cx: 770,
+          cy: 125,
+          r: 28,
+          rodLen: 100,
+          angle: 1.3,
+          angularVelocity: 0,
+          targetAngle: -Math.PI * 0.55,
+          tolerance: 0.26,
+          speed: -0.45,
+          axis: "y",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 1,
+          conveyorIndex: 1,
+        },
+        {
+          id: 3,
+          label: "CRANK C",
+          cx: 450,
+          cy: 455,
+          r: 28,
+          rodLen: 95,
+          angle: 2.1,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.8,
+          tolerance: 0.26,
+          speed: 0.5,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 2,
+          conveyorIndex: 2,
+        },
+      ];
+      conveyors = [
+        { x: 200, y: 155, width: 500, height: 22, speed: 82, offset: 0, dir: 1 },
+        { x: 200, y: 270, width: 500, height: 22, speed: 88, offset: 0, dir: -1 },
+        { x: 200, y: 380, width: 500, height: 22, speed: 80, offset: 0, dir: 1 },
+      ];
+      relayStations = [
+        { x: 105, y: 320, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A", beatCenter: 0.2, windowHalfWidth: 0.11, syncCount: 0, targetSyncs: 2 },
+        { x: 795, y: 320, pulse: 1.4, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B", beatCenter: 0.5, windowHalfWidth: 0.11, syncCount: 0, targetSyncs: 2 },
+        { x: 450, y: 105, pulse: 2.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY C", beatCenter: 0.8, windowHalfWidth: 0.11, syncCount: 0, targetSyncs: 2 },
       ];
     }
     selectedCrankIndex = 0;
