@@ -8,6 +8,11 @@
   const highScoreEl = document.getElementById("highScoreValue");
   const livesEl = document.getElementById("livesValue");
   const statusEl = document.getElementById("statusValue");
+  const victoryOverlay = document.getElementById("victoryOverlay");
+  const victoryTitleEl = document.getElementById("victoryTitle");
+  const victoryStatsEl = document.getElementById("victoryStats");
+  const retryBtn = document.getElementById("retryBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
 
   const LOGICAL_WIDTH = 900;
   const LOGICAL_HEIGHT = 560;
@@ -18,6 +23,7 @@
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
     GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY",
   };
 
   let state = GAME_STATE.MENU;
@@ -167,6 +173,10 @@
     particles = [];
     feedbackToasts = [];
     pulses = [];
+
+    masterBeat.syncCount = 0;
+    levelConfig.completed = false;
+    victoryOverlay.classList.add("hidden");
 
     for (const c of cranks) {
       c.charge = 0;
@@ -326,7 +336,11 @@
 
     if (masterBeat.syncCount >= levelConfig.targetSyncs && !levelConfig.completed) {
       levelConfig.completed = true;
-      addToast("BASIC TRAINING COMPLETE!", LOGICAL_WIDTH / 2, 110, "#34d399");
+      state = GAME_STATE.VICTORY;
+      victoryTitleEl.textContent = `LEVEL ${levelConfig.number} COMPLETE!`;
+      victoryStatsEl.textContent = `Successful Activations: ${masterBeat.syncCount} / ${levelConfig.targetSyncs} • Torque: ${score}`;
+      victoryOverlay.classList.remove("hidden");
+      updateHud();
     }
 
     addPulse(c.cx, c.cy, "#34d399");
@@ -374,6 +388,10 @@
     for (const g of gears) {
       g.angle += g.speed * windFactor * dt;
     }
+    masterBeat.syncCount = 0;
+    levelConfig.completed = false;
+    victoryOverlay.classList.add("hidden");
+
     for (const c of cranks) {
       const boost = c.activeTimer > 0 ? 2.4 : 1;
       c.angle += (c.speed * windFactor * boost + c.angularVelocity) * dt;
@@ -549,6 +567,10 @@
   }
 
   function drawConduits() {
+    masterBeat.syncCount = 0;
+    levelConfig.completed = false;
+    victoryOverlay.classList.add("hidden");
+
     for (const c of cranks) {
       const relay = relayStations[c.relayIndex];
       ctx.strokeStyle = c.activeTimer > 0 ? "#5eead4" : "rgba(182, 139, 72, 0.28)";
@@ -797,15 +819,23 @@
     ctx.roundRect(needleX - 3, y - 3, 6, barH + 6, 3);
     ctx.fill();
 
-    // Label
+    // Label & Level Progress Bar
     ctx.fillStyle = inWindow ? "#34d399" : "#b5a48b";
     ctx.font = "700 11px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      inWindow ? `MASTER BEAT • SYNC WINDOW (x${masterBeat.syncCount})` : `MASTER BEAT • WAIT (x${masterBeat.syncCount})`,
+      `LVL ${levelConfig.number} • ACTIVATIONS: ${masterBeat.syncCount} / ${levelConfig.targetSyncs}`,
       LOGICAL_WIDTH / 2,
       y + barH + 14
     );
+
+    const progW = 160;
+    const progX = (LOGICAL_WIDTH - progW) / 2;
+    const progY = y + barH + 20;
+    ctx.fillStyle = "rgba(27, 23, 19, 0.85)";
+    ctx.fillRect(progX, progY, progW, 6);
+    ctx.fillStyle = "#34d399";
+    ctx.fillRect(progX, progY, progW * Math.min(1, masterBeat.syncCount / levelConfig.targetSyncs), 6);
     ctx.restore();
   }
 
@@ -1071,6 +1101,18 @@
   });
 
   window.addEventListener("resize", resizeCanvas);
+
+  retryBtn.addEventListener("click", () => {
+    startGame();
+  });
+
+  nextLevelBtn.addEventListener("click", () => {
+    levelConfig.number += 1;
+    levelConfig.targetSyncs += 2;
+    masterBeat.bpm = Math.min(96, masterBeat.bpm + 12);
+    masterBeat.windowHalfWidth = Math.max(0.14, masterBeat.windowHalfWidth - 0.02);
+    startGame();
+  });
 
   initWind();
   resizeCanvas();

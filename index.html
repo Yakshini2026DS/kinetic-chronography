@@ -29,6 +29,16 @@
 
     <div class="canvas-wrap">
       <canvas id="gameCanvas" width="900" height="560" aria-label="Kinetic Chronograph 2D Game Canvas"></canvas>
+      <div id="victoryOverlay" class="victory-overlay hidden" role="dialog" aria-labelledby="victoryTitle">
+        <div class="victory-card">
+          <h2 id="victoryTitle">LEVEL 1 COMPLETE!</h2>
+          <p id="victoryStats" class="victory-stats">Successful Activations: 3 / 3 • Torque: 0</p>
+          <div class="victory-actions">
+            <button id="retryBtn" class="btn btn-secondary" type="button">Retry</button>
+            <button id="nextLevelBtn" class="btn btn-primary" type="button">Next Level</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <footer class="controls-bar">
