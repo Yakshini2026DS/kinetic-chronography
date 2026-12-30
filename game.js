@@ -32,6 +32,13 @@
 
   const keys = new Set();
 
+  // Mouse & interaction state
+  const pointer = { x: 0, y: 0, down: false, draggingCrank: null, lastAngle: 0 };
+  let hoveredCrankIndex = -1;
+  let selectedCrankIndex = 0;
+  let feedbackToasts = [];
+  let pulses = [];
+
   const player = {
     x: LOGICAL_WIDTH / 2,
     y: LOGICAL_HEIGHT / 2,
@@ -66,8 +73,36 @@
   ];
 
   const cranks = [
-    { cx: 110, cy: 110, r: 30, rodLen: 110, angle: 0, speed: 0.55, axis: "x" },
-    { cx: 785, cy: 120, r: 32, rodLen: 105, angle: 1.2, speed: -0.45, axis: "y" },
+    {
+      id: 1,
+      label: "CRANK A",
+      cx: 110,
+      cy: 110,
+      r: 30,
+      rodLen: 110,
+      angle: 0,
+      speed: 0.55,
+      axis: "x",
+      charge: 0,
+      activeTimer: 0,
+      relayIndex: 0,
+      conveyorIndex: 0,
+    },
+    {
+      id: 2,
+      label: "CRANK B",
+      cx: 785,
+      cy: 120,
+      r: 32,
+      rodLen: 105,
+      angle: 1.2,
+      speed: -0.45,
+      axis: "y",
+      charge: 0,
+      activeTimer: 0,
+      relayIndex: 1,
+      conveyorIndex: 1,
+    },
   ];
 
   const conveyors = [
@@ -76,8 +111,8 @@
   ];
 
   const relayStations = [
-    { x: 95, y: 280, pulse: 0, rotorAngle: 0 },
-    { x: 805, y: 280, pulse: 1.8, rotorAngle: 0 },
+    { x: 95, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
+    { x: 805, y: 280, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0 },
   ];
 
   function initWind() {
@@ -97,6 +132,22 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    };
+  }
+
+  function addToast(text, x, y, color = "#f5d076") {
+    feedbackToasts.push({ text, x, y, color, life: 1.25, maxLife: 1.25 });
+  }
+
+  function addPulse(x, y, color = "#5eead4") {
+    pulses.push({ x, y, r: 10, maxR: 130, color, life: 0.5, maxLife: 0.5 });
+  }
+
   function updateHud() {
     scoreEl.textContent = String(score);
     highScoreEl.textContent = String(highScore);
@@ -113,6 +164,16 @@
     hazards = [];
     cores = [];
     particles = [];
+    feedbackToasts = [];
+    pulses = [];
+
+    for (const c of cranks) {
+      c.charge = 0;
+      c.activeTimer = 0;
+    }
+    for (const r of relayStations) {
+      r.overdriveTimer = 0;
+    }
 
     player.x = LOGICAL_WIDTH / 2;
     player.y = LOGICAL_HEIGHT / 2;
@@ -203,6 +264,49 @@
     }
   }
 
+  function rotateCrank(index, deltaAngle) {
+    const c = cranks[index];
+    if (!c) return;
+    c.angle += deltaAngle;
+    c.charge = Math.min(1, c.charge + Math.abs(deltaAngle) * 0.16);
+
+    const pinX = c.cx + Math.cos(c.angle) * c.r;
+    const pinY = c.cy + Math.sin(c.angle) * c.r;
+    emitParticles(pinX, pinY, "#f5d076", 2);
+  }
+
+  function activateMechanism(index) {
+    const c = cranks[index];
+    if (!c) return;
+    const relay = relayStations[c.relayIndex];
+    const belt = conveyors[c.conveyorIndex];
+
+    c.activeTimer = 2.5;
+    c.charge = 0;
+    relay.overdriveTimer = 2.5;
+    belt.dir *= -1;
+
+    addPulse(c.cx, c.cy, "#f5d076");
+    addPulse(relay.x, relay.y, "#5eead4");
+    emitParticles(relay.x, relay.y, "#5eead4", 18);
+    addToast(`${c.label} ACTIVATED!`, c.cx, c.cy - 44, "#5eead4");
+
+    // Clear hazards near the activated relay station
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
+      if (Math.hypot(h.x - relay.x, h.y - relay.y) < 140) {
+        emitParticles(h.x, h.y, "#5eead4", 10);
+        hazards.splice(i, 1);
+        score += 50;
+      }
+    }
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem(STORAGE_KEY, String(highScore));
+    }
+    updateHud();
+  }
+
   function triggerDash() {
     if (state !== GAME_STATE.PLAYING) return;
     if (player.dashCooldownTimer > 0 || player.dashTimer > 0) return;
@@ -227,19 +331,43 @@
       g.angle += g.speed * windFactor * dt;
     }
     for (const c of cranks) {
-      c.angle += c.speed * windFactor * dt;
+      const boost = c.activeTimer > 0 ? 2.4 : 1;
+      c.angle += c.speed * windFactor * boost * dt;
+      if (c.activeTimer > 0) c.activeTimer = Math.max(0, c.activeTimer - dt);
     }
     for (const belt of conveyors) {
       belt.offset = (belt.offset + belt.speed * windFactor * belt.dir * dt) % 24;
     }
     for (const relay of relayStations) {
-      relay.pulse += dt * 3.2;
-      relay.rotorAngle += 2.6 * windFactor * dt;
+      const boost = relay.overdriveTimer > 0 ? 2.8 : 1;
+      relay.pulse += dt * 3.2 * boost;
+      relay.rotorAngle += 2.6 * windFactor * boost * dt;
+      if (relay.overdriveTimer > 0) relay.overdriveTimer = Math.max(0, relay.overdriveTimer - dt);
+    }
+
+    for (let i = feedbackToasts.length - 1; i >= 0; i--) {
+      const t = feedbackToasts[i];
+      t.y -= 22 * dt;
+      t.life -= dt;
+      if (t.life <= 0) feedbackToasts.splice(i, 1);
+    }
+
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i];
+      p.life -= dt;
+      p.r = p.maxR * (1 - p.life / p.maxLife);
+      if (p.life <= 0) pulses.splice(i, 1);
     }
   }
 
   function update(dt) {
     updateEnvironment(dt);
+
+    // Keyboard crank rotation
+    if (state === GAME_STATE.PLAYING) {
+      if (keys.has("KeyQ")) rotateCrank(selectedCrankIndex, -3.2 * dt);
+      if (keys.has("KeyE")) rotateCrank(selectedCrankIndex, 3.2 * dt);
+    }
 
     if (state !== GAME_STATE.PLAYING) return;
 
@@ -269,7 +397,6 @@
     player.vx = (player.dashTimer > 0 ? player.facingX : moveX) * activeSpeed;
     player.vy = (player.dashTimer > 0 ? player.facingY : moveY) * activeSpeed;
 
-    // Gentle conveyor belt drift when player overlaps a belt
     for (const belt of conveyors) {
       if (
         player.x >= belt.x &&
@@ -308,6 +435,7 @@
           localStorage.setItem(STORAGE_KEY, String(highScore));
         }
         emitParticles(core.x, core.y, "#f5d076", 14);
+        addToast("+100 TORQUE", core.x, core.y - 14, "#f5d076");
         updateHud();
       }
     }
@@ -335,6 +463,7 @@
           lives -= 1;
           player.invulnTimer = 1.25;
           emitParticles(player.x, player.y, "#e05a36", 18);
+          addToast("HULL HIT!", player.x, player.y - 20, "#e05a36");
           if (lives <= 0) {
             state = GAME_STATE.GAME_OVER;
           }
@@ -372,6 +501,20 @@
     }
   }
 
+  function drawConduits() {
+    for (const c of cranks) {
+      const relay = relayStations[c.relayIndex];
+      ctx.strokeStyle = c.activeTimer > 0 ? "#5eead4" : "rgba(182, 139, 72, 0.28)";
+      ctx.lineWidth = c.activeTimer > 0 ? 3 : 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(c.cx, c.cy);
+      ctx.lineTo(relay.x, relay.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
   function drawGear(g) {
     ctx.save();
     ctx.translate(g.x, g.y);
@@ -399,7 +542,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Inner spokes
     ctx.strokeStyle = "rgba(17, 15, 13, 0.7)";
     ctx.lineWidth = 5;
     for (let i = 0; i < 4; i++) {
@@ -421,11 +563,41 @@
     ctx.restore();
   }
 
-  function drawCrank(c) {
+  function drawCrank(c, index) {
+    const isSelected = index === selectedCrankIndex;
+    const isHovered = index === hoveredCrankIndex;
+
     const pinX = c.cx + Math.cos(c.angle) * c.r;
     const pinY = c.cy + Math.sin(c.angle) * c.r;
     const pistonX = c.axis === "x" ? pinX + c.rodLen : c.cx;
     const pistonY = c.axis === "y" ? pinY + c.rodLen : c.cy;
+
+    // Selection / Hover ring
+    if (isSelected || isHovered) {
+      ctx.save();
+      ctx.strokeStyle = isSelected ? "#5eead4" : "#f5d076";
+      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(c.cx, c.cy, c.r + 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Charge arc
+      if (c.charge > 0) {
+        ctx.strokeStyle = "#f5d076";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(c.cx, c.cy, c.r + 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c.charge);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = isSelected ? "#5eead4" : "#f5d076";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(c.label, c.cx, c.cy - c.r - 22);
+      ctx.restore();
+    }
 
     // Piston housing
     ctx.fillStyle = "#2d241b";
@@ -435,7 +607,7 @@
     ctx.strokeRect(pistonX - 14, pistonY - 14, 28, 28);
 
     // Connecting rod
-    ctx.strokeStyle = "#cfa14e";
+    ctx.strokeStyle = c.activeTimer > 0 ? "#5eead4" : "#cfa14e";
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(pinX, pinY);
@@ -443,9 +615,9 @@
     ctx.stroke();
 
     // Crank pin
-    ctx.fillStyle = "#f5d076";
+    ctx.fillStyle = isSelected ? "#5eead4" : "#f5d076";
     ctx.beginPath();
-    ctx.arc(pinX, pinY, 5, 0, Math.PI * 2);
+    ctx.arc(pinX, pinY, 6, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -460,7 +632,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Moving belt treads
     ctx.strokeStyle = "rgba(212, 166, 74, 0.35)";
     ctx.lineWidth = 2;
     const step = 24;
@@ -473,7 +644,6 @@
       ctx.stroke();
     }
 
-    // End rollers
     for (const rx of [belt.x + 11, belt.x + belt.width - 11]) {
       ctx.fillStyle = "#b68b48";
       ctx.beginPath();
@@ -487,16 +657,14 @@
     ctx.save();
     ctx.translate(relay.x, relay.y);
 
-    // Brass base plate
     ctx.fillStyle = "#2b2218";
-    ctx.strokeStyle = "#a87e3e";
+    ctx.strokeStyle = relay.overdriveTimer > 0 ? "#5eead4" : "#a87e3e";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Spinning wind-vane rotor
     ctx.save();
     ctx.rotate(relay.rotorAngle);
     ctx.strokeStyle = "#d4a64a";
@@ -514,7 +682,6 @@
     }
     ctx.restore();
 
-    // Pulsing relay lamp
     const glow = 0.5 + 0.5 * Math.sin(relay.pulse);
     ctx.fillStyle = `rgba(94, 234, 212, ${0.25 + glow * 0.35})`;
     ctx.beginPath();
@@ -562,13 +729,24 @@
 
     drawBlueprintGrid();
     drawWindStreaks();
+    drawConduits();
 
     for (const g of gears) drawGear(g);
-    for (const c of cranks) drawCrank(c);
+    cranks.forEach((c, idx) => drawCrank(c, idx));
     for (const belt of conveyors) drawConveyor(belt);
     for (const relay of relayStations) drawRelayStation(relay);
 
-    // Collectible Aether Springs
+    for (const p of pulses) {
+      ctx.save();
+      ctx.globalAlpha = p.life / p.maxLife;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const core of cores) {
       const glow = 1 + Math.sin(core.pulse) * 0.2;
       ctx.fillStyle = "rgba(245, 208, 118, 0.22)";
@@ -585,7 +763,6 @@
       ctx.stroke();
     }
 
-    // Overheated Spark Cogs (hazards)
     for (const h of hazards) {
       ctx.save();
       ctx.translate(h.x, h.y);
@@ -614,7 +791,6 @@
     }
     ctx.globalAlpha = 1;
 
-    // Player Wind-Gyro
     const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0;
     if (!blink) {
       ctx.save();
@@ -628,7 +804,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Spinning gyro vanes
       ctx.save();
       ctx.rotate(player.vaneAngle);
       ctx.strokeStyle = "#2b2218";
@@ -642,7 +817,6 @@
       }
       ctx.restore();
 
-      // Direction pointer
       ctx.strokeStyle = "#f5d076";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -653,8 +827,18 @@
       ctx.restore();
     }
 
+    for (const t of feedbackToasts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+      ctx.fillStyle = t.color;
+      ctx.font = "700 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
+
     if (state === GAME_STATE.MENU) {
-      drawOverlay("KINETIC CHRONOGRAPH", "Press Enter to Start • WASD / Arrows to Move • Space to Dash");
+      drawOverlay("KINETIC CHRONOGRAPH", "Press Enter to Start • Click/Tab Cranks • Q/E or Drag to Rotate • F to Activate");
     } else if (state === GAME_STATE.PAUSED) {
       drawOverlay("PAUSED", "Press P or Esc to Resume");
     } else if (state === GAME_STATE.GAME_OVER) {
@@ -672,8 +856,68 @@
     requestAnimationFrame(gameLoop);
   }
 
+  // Mouse Controls
+  canvas.addEventListener("mousemove", (e) => {
+    const pos = getCanvasCoords(e.clientX, e.clientY);
+    pointer.x = pos.x;
+    pointer.y = pos.y;
+
+    hoveredCrankIndex = cranks.findIndex(
+      (c) => Math.hypot(pos.x - c.cx, pos.y - c.cy) <= c.r + 22
+    );
+    canvas.style.cursor = hoveredCrankIndex !== -1 ? "grab" : "default";
+
+    if (pointer.down && pointer.draggingCrank !== null && state === GAME_STATE.PLAYING) {
+      canvas.style.cursor = "grabbing";
+      const c = cranks[pointer.draggingCrank];
+      const newAngle = Math.atan2(pos.y - c.cy, pos.x - c.cx);
+      let delta = newAngle - pointer.lastAngle;
+      if (delta > Math.PI) delta -= Math.PI * 2;
+      if (delta < -Math.PI) delta += Math.PI * 2;
+      rotateCrank(pointer.draggingCrank, delta);
+      pointer.lastAngle = newAngle;
+    }
+  });
+
+  canvas.addEventListener("mousedown", (e) => {
+    const pos = getCanvasCoords(e.clientX, e.clientY);
+    const idx = cranks.findIndex(
+      (c) => Math.hypot(pos.x - c.cx, pos.y - c.cy) <= c.r + 22
+    );
+    if (idx !== -1) {
+      selectedCrankIndex = idx;
+      if (e.button === 2 && state === GAME_STATE.PLAYING) {
+        activateMechanism(idx);
+        return;
+      }
+      pointer.down = true;
+      pointer.draggingCrank = idx;
+      pointer.lastAngle = Math.atan2(pos.y - cranks[idx].cy, pos.x - cranks[idx].cx);
+      addToast(`SELECTED ${cranks[idx].label}`, cranks[idx].cx, cranks[idx].cy - 36, "#5eead4");
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    pointer.down = false;
+    pointer.draggingCrank = null;
+  });
+
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (state !== GAME_STATE.PLAYING) return;
+      e.preventDefault();
+      const target = hoveredCrankIndex !== -1 ? hoveredCrankIndex : selectedCrankIndex;
+      rotateCrank(target, e.deltaY > 0 ? 0.25 : -0.25);
+    },
+    { passive: false }
+  );
+
+  // Keyboard Controls
   window.addEventListener("keydown", (e) => {
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) {
       e.preventDefault();
     }
     keys.add(e.code);
@@ -684,6 +928,12 @@
       togglePause();
     } else if (e.code === "Space") {
       triggerDash();
+    } else if (e.code === "Tab" && state === GAME_STATE.PLAYING) {
+      selectedCrankIndex = (selectedCrankIndex + 1) % cranks.length;
+      const c = cranks[selectedCrankIndex];
+      addToast(`SELECTED ${c.label}`, c.cx, c.cy - 36, "#5eead4");
+    } else if (e.code === "KeyF" && state === GAME_STATE.PLAYING) {
+      activateMechanism(selectedCrankIndex);
     }
   });
 
