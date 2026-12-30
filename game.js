@@ -41,9 +41,16 @@
 
   const masterBeat = {
     phase: 0,
-    bpm: 72,
-    windowHalfWidth: 0.16,
+    bpm: 48,
+    windowHalfWidth: 0.22,
     syncCount: 0,
+  };
+
+  const levelConfig = {
+    number: 1,
+    name: "LEVEL 1: BASIC TRAINING",
+    targetSyncs: 3,
+    completed: false,
   };
 
   const player = {
@@ -83,15 +90,15 @@
     {
       id: 1,
       label: "CRANK A",
-      cx: 110,
-      cy: 110,
-      r: 30,
-      rodLen: 110,
+      cx: 220,
+      cy: 280,
+      r: 34,
+      rodLen: 115,
       angle: 0,
       angularVelocity: 0,
       targetAngle: Math.PI * 0.25,
-      tolerance: 0.3,
-      speed: 0.35,
+      tolerance: 0.34,
+      speed: 0.22,
       axis: "x",
       charge: 0,
       activeTimer: 0,
@@ -99,35 +106,14 @@
       relayIndex: 0,
       conveyorIndex: 0,
     },
-    {
-      id: 2,
-      label: "CRANK B",
-      cx: 785,
-      cy: 120,
-      r: 32,
-      rodLen: 105,
-      angle: 1.2,
-      angularVelocity: 0,
-      targetAngle: -Math.PI * 0.65,
-      tolerance: 0.3,
-      speed: -0.3,
-      axis: "y",
-      charge: 0,
-      activeTimer: 0,
-      failTimer: 0,
-      relayIndex: 1,
-      conveyorIndex: 1,
-    },
   ];
 
   const conveyors = [
-    { x: 230, y: 135, width: 440, height: 22, speed: 48, offset: 0, dir: 1 },
-    { x: 210, y: 415, width: 480, height: 22, speed: 54, offset: 0, dir: -1 },
+    { x: 230, y: 135, width: 440, height: 22, speed: 36, offset: 0, dir: 1 },
   ];
 
   const relayStations = [
-    { x: 95, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
-    { x: 805, y: 280, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0 },
+    { x: 680, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
   ];
 
   function initWind() {
@@ -337,6 +323,11 @@
     belt.dir *= -1;
     masterBeat.syncCount += 1;
     score += 250;
+
+    if (masterBeat.syncCount >= levelConfig.targetSyncs && !levelConfig.completed) {
+      levelConfig.completed = true;
+      addToast("BASIC TRAINING COMPLETE!", LOGICAL_WIDTH / 2, 110, "#34d399");
+    }
 
     addPulse(c.cx, c.cy, "#34d399");
     addPulse(relay.x, relay.y, "#5eead4");
@@ -818,6 +809,33 @@
     ctx.restore();
   }
 
+  function drawTrainingGuide() {
+    if (state !== GAME_STATE.PLAYING) return;
+    const crank = cranks[0];
+    const aligned = isCrankAligned(crank);
+    let hint = "STEP 1: Rotate CRANK A (Drag, Scroll, or Q/E) to align with the gold notch.";
+    if (levelConfig.completed) {
+      hint = "TRAINING COMPLETE! Keep practicing or press P to pause.";
+    } else if (aligned) {
+      hint = "STEP 2: Wait for the Master Beat needle in the green zone, then press F or Right-Click!";
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(17, 15, 13, 0.82)";
+    ctx.strokeStyle = "#5c4627";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(110, LOGICAL_HEIGHT - 44, LOGICAL_WIDTH - 220, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = levelConfig.completed ? "#34d399" : aligned ? "#5eead4" : "#f5d076";
+    ctx.font = "600 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(hint, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 24);
+    ctx.restore();
+  }
+
   function drawOverlay(title, subtitle) {
     ctx.fillStyle = "rgba(17, 15, 13, 0.78)";
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
@@ -840,6 +858,7 @@
     drawWindStreaks();
     drawConduits();
     drawMasterBeat();
+    drawTrainingGuide();
 
     for (const g of gears) drawGear(g);
     cranks.forEach((c, idx) => drawCrank(c, idx));
