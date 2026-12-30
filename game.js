@@ -393,9 +393,18 @@
     c.charge = 0;
     c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
     relay.overdriveTimer = 2.5;
-    belt.dir *= -1;
     masterBeat.syncCount += 1;
     score += 250;
+
+    if (levelConfig.number >= 2 && masterBeat.syncCount % 3 === 0) {
+      for (const b of conveyors) {
+        b.dir *= -1;
+        addPulse(b.x + b.width / 2, b.y + b.height / 2, "#f5d076");
+      }
+      addToast("CONVEYORS REVERSED!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 30, "#f5d076");
+    } else if (levelConfig.number === 1) {
+      belt.dir *= -1;
+    }
 
     if (masterBeat.syncCount >= levelConfig.targetSyncs && !levelConfig.completed) {
       levelConfig.completed = true;
@@ -793,6 +802,15 @@
       ctx.arc(rx, belt.y + belt.height / 2, 6, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    ctx.fillStyle = "#f5d076";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      belt.dir > 0 ? "DIR: >>>" : "DIR: <<<",
+      belt.x + belt.width / 2,
+      belt.y - 6
+    );
     ctx.restore();
   }
 
