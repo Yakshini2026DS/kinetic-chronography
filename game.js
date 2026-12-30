@@ -628,7 +628,7 @@
           lz.y + lz.r > belt.y &&
           lz.y - lz.r < belt.y + belt.height
         ) {
-          beltSlow = 0.3;
+          beltSlow = lz.type === "surge" ? 1.65 : 0.3;
           break;
         }
       }
@@ -637,18 +637,26 @@
     }
 
     if (state === GAME_STATE.PLAYING && levelConfig.number >= 2) {
+      const maxZones = levelConfig.number >= 4 ? 3 : 2;
       spawnLullTimer -= dt;
-      if (spawnLullTimer <= 0 && lullZones.length < 2) {
+      if (spawnLullTimer <= 0 && lullZones.length < maxZones) {
+        const laneY =
+          conveyors.length > 0
+            ? conveyors[Math.floor(Math.random() * conveyors.length)].y + 11
+            : 280;
+        const fromLeft = Math.random() < 0.5;
+        const isSurge = levelConfig.number >= 4 && Math.random() < 0.5;
         lullZones.push({
-          x: 180 + Math.random() * (LOGICAL_WIDTH - 360),
-          y: 140 + Math.random() * (LOGICAL_HEIGHT - 280),
-          r: 72,
-          vx: (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 25),
-          vy: (Math.random() - 0.5) * 20,
-          warningTimer: 1.4,
-          activeTimer: 6.0,
+          x: fromLeft ? 160 : LOGICAL_WIDTH - 160,
+          y: laneY,
+          r: 68,
+          vx: (fromLeft ? 1 : -1) * (levelConfig.number >= 4 ? 55 : 40),
+          vy: 0,
+          type: isSurge ? "surge" : "lull",
+          warningTimer: 1.6,
+          activeTimer: 7.5,
         });
-        spawnLullTimer = 7.5;
+        spawnLullTimer = levelConfig.number >= 4 ? 4.5 : 7.5;
       }
     }
 
@@ -993,11 +1001,12 @@
       ctx.fill();
     }
 
-    ctx.fillStyle = belt.slowFactor < 1 ? "#94a3b8" : "#f5d076";
+    ctx.fillStyle = belt.slowFactor > 1 ? "#38bdf8" : belt.slowFactor < 1 ? "#94a3b8" : "#f5d076";
     ctx.font = "700 11px system-ui, sans-serif";
     ctx.textAlign = "center";
+    const modText = belt.slowFactor > 1 ? " (SURGE)" : belt.slowFactor < 1 ? " (SLOWED)" : "";
     ctx.fillText(
-      (belt.dir > 0 ? "DIR: >>>" : "DIR: <<<") + (belt.slowFactor < 1 ? " (SLOWED)" : ""),
+      (belt.dir > 0 ? "DIR: >>>" : "DIR: <<<") + modText,
       belt.x + belt.width / 2,
       belt.y - 6
     );
@@ -1152,33 +1161,45 @@
   function drawLullZones() {
     for (const lz of lullZones) {
       ctx.save();
+      const isSurge = lz.type === "surge";
       if (lz.warningTimer > 0) {
         const blink = Math.floor(lz.warningTimer * 8) % 2 === 0;
-        ctx.strokeStyle = blink ? "#fb923c" : "#f5d076";
+        ctx.strokeStyle = blink ? (isSurge ? "#38bdf8" : "#fb923c") : "#f5d076";
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 6]);
         ctx.beginPath();
         ctx.arc(lz.x, lz.y, lz.r, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Predictable trajectory preview line
+        const dir = lz.vx >= 0 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(lz.x, lz.y);
+        ctx.lineTo(lz.x + dir * 130, lz.y);
+        ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.fillStyle = "#fb923c";
+        ctx.fillStyle = isSurge ? "#38bdf8" : "#fb923c";
         ctx.font = "700 11px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("GUST-LULL INCOMING", lz.x, lz.y - lz.r - 8);
+        ctx.fillText(
+          (isSurge ? "SURGE GUST INCOMING " : "GUST-LULL INCOMING ") + (dir > 0 ? ">>>" : "<<<"),
+          lz.x,
+          lz.y - lz.r - 8
+        );
       } else {
-        ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.fillStyle = isSurge ? "rgba(56, 189, 248, 0.14)" : "rgba(148, 163, 184, 0.14)";
+        ctx.strokeStyle = isSurge ? "rgba(56, 189, 248, 0.55)" : "rgba(148, 163, 184, 0.55)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(lz.x, lz.y, lz.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#cbd5e1";
+        ctx.fillStyle = isSurge ? "#7dd3fc" : "#cbd5e1";
         ctx.font = "700 11px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("GUST-LULL ZONE", lz.x, lz.y - lz.r - 8);
+        ctx.fillText(isSurge ? "TAILWIND SURGE" : "GUST-LULL ZONE", lz.x, lz.y - lz.r - 8);
       }
       ctx.restore();
     }
