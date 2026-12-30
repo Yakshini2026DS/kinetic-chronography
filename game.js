@@ -81,10 +81,14 @@
       r: 30,
       rodLen: 110,
       angle: 0,
-      speed: 0.55,
+      angularVelocity: 0,
+      targetAngle: Math.PI * 0.25,
+      tolerance: 0.3,
+      speed: 0.35,
       axis: "x",
       charge: 0,
       activeTimer: 0,
+      failTimer: 0,
       relayIndex: 0,
       conveyorIndex: 0,
     },
@@ -96,10 +100,14 @@
       r: 32,
       rodLen: 105,
       angle: 1.2,
-      speed: -0.45,
+      angularVelocity: 0,
+      targetAngle: -Math.PI * 0.65,
+      tolerance: 0.3,
+      speed: -0.3,
       axis: "y",
       charge: 0,
       activeTimer: 0,
+      failTimer: 0,
       relayIndex: 1,
       conveyorIndex: 1,
     },
@@ -264,10 +272,22 @@
     }
   }
 
+  function normalizeAngleDiff(a, b) {
+    let diff = (a - b) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return Math.abs(diff);
+  }
+
+  function isCrankAligned(c) {
+    return normalizeAngleDiff(c.angle, c.targetAngle) <= c.tolerance;
+  }
+
   function rotateCrank(index, deltaAngle) {
     const c = cranks[index];
     if (!c) return;
     c.angle += deltaAngle;
+    c.angularVelocity = Math.max(-8, Math.min(8, c.angularVelocity + deltaAngle * 4.5));
     c.charge = Math.min(1, c.charge + Math.abs(deltaAngle) * 0.16);
 
     const pinX = c.cx + Math.cos(c.angle) * c.r;
@@ -281,15 +301,26 @@
     const relay = relayStations[c.relayIndex];
     const belt = conveyors[c.conveyorIndex];
 
+    if (!isCrankAligned(c)) {
+      c.failTimer = 0.6;
+      c.angularVelocity = -c.angularVelocity * 0.5;
+      addPulse(c.cx, c.cy, "#f43f5e");
+      emitParticles(c.cx, c.cy, "#f43f5e", 14);
+      addToast("MISALIGNED!", c.cx, c.cy - 44, "#f43f5e");
+      return;
+    }
+
     c.activeTimer = 2.5;
     c.charge = 0;
+    c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
     relay.overdriveTimer = 2.5;
     belt.dir *= -1;
+    score += 150;
 
-    addPulse(c.cx, c.cy, "#f5d076");
+    addPulse(c.cx, c.cy, "#34d399");
     addPulse(relay.x, relay.y, "#5eead4");
-    emitParticles(relay.x, relay.y, "#5eead4", 18);
-    addToast(`${c.label} ACTIVATED!`, c.cx, c.cy - 44, "#5eead4");
+    emitParticles(relay.x, relay.y, "#34d399", 18);
+    addToast(`${c.label} ALIGNED! +150`, c.cx, c.cy - 44, "#34d399");
 
     // Clear hazards near the activated relay station
     for (let i = hazards.length - 1; i >= 0; i--) {
@@ -332,8 +363,11 @@
     }
     for (const c of cranks) {
       const boost = c.activeTimer > 0 ? 2.4 : 1;
-      c.angle += c.speed * windFactor * boost * dt;
+      c.angle += (c.speed * windFactor * boost + c.angularVelocity) * dt;
+      c.angularVelocity *= Math.pow(0.08, dt);
+      if (Math.abs(c.angularVelocity) < 0.01) c.angularVelocity = 0;
       if (c.activeTimer > 0) c.activeTimer = Math.max(0, c.activeTimer - dt);
+      if (c.failTimer > 0) c.failTimer = Math.max(0, c.failTimer - dt);
     }
     for (const belt of conveyors) {
       belt.offset = (belt.offset + belt.speed * windFactor * belt.dir * dt) % 24;
@@ -566,36 +600,47 @@
   function drawCrank(c, index) {
     const isSelected = index === selectedCrankIndex;
     const isHovered = index === hoveredCrankIndex;
+    const aligned = isCrankAligned(c);
 
     const pinX = c.cx + Math.cos(c.angle) * c.r;
     const pinY = c.cy + Math.sin(c.angle) * c.r;
     const pistonX = c.axis === "x" ? pinX + c.rodLen : c.cx;
     const pistonY = c.axis === "y" ? pinY + c.rodLen : c.cy;
 
-    // Selection / Hover ring
-    if (isSelected || isHovered) {
+    // Target alignment notch on outer ring
+    const targetX = c.cx + Math.cos(c.targetAngle) * (c.r + 16);
+    const targetY = c.cy + Math.sin(c.targetAngle) * (c.r + 16);
+    ctx.save();
+    ctx.fillStyle = c.failTimer > 0 ? "#f43f5e" : aligned ? "#34d399" : "#f5d076";
+    ctx.beginPath();
+    ctx.arc(targetX, targetY, aligned ? 6 : 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Selection / Hover / Status ring
+    if (isSelected || isHovered || c.failTimer > 0 || aligned) {
       ctx.save();
-      ctx.strokeStyle = isSelected ? "#5eead4" : "#f5d076";
-      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.strokeStyle =
+        c.failTimer > 0
+          ? "#f43f5e"
+          : aligned
+          ? "#34d399"
+          : isSelected
+          ? "#5eead4"
+          : "#f5d076";
+      ctx.lineWidth = isSelected || aligned || c.failTimer > 0 ? 2.5 : 1.5;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       ctx.arc(c.cx, c.cy, c.r + 16, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Charge arc
-      if (c.charge > 0) {
-        ctx.strokeStyle = "#f5d076";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(c.cx, c.cy, c.r + 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c.charge);
-        ctx.stroke();
+      if (isSelected || isHovered) {
+        ctx.fillStyle = aligned ? "#34d399" : isSelected ? "#5eead4" : "#f5d076";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(aligned ? `${c.label} [READY]` : c.label, c.cx, c.cy - c.r - 22);
       }
-
-      ctx.fillStyle = isSelected ? "#5eead4" : "#f5d076";
-      ctx.font = "700 11px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(c.label, c.cx, c.cy - c.r - 22);
       ctx.restore();
     }
 
