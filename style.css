@@ -1,11 +1,12 @@
 :root {
-  --bg: #0b0f17;
-  --panel: #131a26;
-  --border: #243044;
-  --text: #e6edf7;
-  --muted: #8b9bb4;
-  --accent: #38bdf8;
-  --gold: #facc15;
+  --bg: #110f0d;
+  --panel: #1b1713;
+  --border: #5c4627;
+  --text: #f4ebd9;
+  --muted: #b5a48b;
+  --brass: #d4a64a;
+  --brass-bright: #f5d076;
+  --copper: #c86d3b;
 }
 
 * {
@@ -19,7 +20,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at top, #162033 0%, var(--bg) 65%);
+  background: radial-gradient(circle at top, #272018 0%, var(--bg) 70%);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   padding: 16px;
@@ -28,11 +29,11 @@ body {
 .game-shell {
   width: 100%;
   max-width: 940px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #211c17 0%, var(--panel) 100%);
+  border: 2px solid var(--border);
   border-radius: 14px;
   padding: 14px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(245, 208, 118, 0.15);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -42,7 +43,7 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
-  background: rgba(11, 15, 23, 0.65);
+  background: rgba(15, 13, 10, 0.78);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 14px;
@@ -56,24 +57,25 @@ body {
 
 .hud-label {
   font-size: 0.7rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--muted);
 }
 
 .hud-value {
   font-size: 1.1rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--brass-bright);
 }
 
 .canvas-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 900 / 560;
-  background: #070b12;
-  border: 1px solid var(--border);
+  background: #120f0c;
+  border: 2px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.65);
 }
 
 #gameCanvas {
@@ -93,5 +95,5 @@ body {
 }
 
 .controls-bar strong {
-  color: var(--text);
+  color: var(--brass-bright);
 }
