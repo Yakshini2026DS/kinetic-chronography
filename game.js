@@ -44,6 +44,7 @@
   let selectedCrankIndex = 0;
   let feedbackToasts = [];
   let pulses = [];
+  let momentum = 100;
 
   const masterBeat = {
     phase: 0,
@@ -378,6 +379,7 @@
     pulses = [];
     lullZones = [];
     spawnLullTimer = 4.0;
+    momentum = 100;
 
     setupLevel(levelConfig.number);
     victoryOverlay.classList.add("hidden");
@@ -509,6 +511,7 @@
     if (!isCrankAligned(c)) {
       c.failTimer = 0.6;
       c.angularVelocity = -c.angularVelocity * 0.5;
+      if (levelConfig.number >= 4) momentum = Math.max(0, momentum - 20);
       addPulse(c.cx, c.cy, "#f43f5e");
       emitParticles(c.cx, c.cy, "#f43f5e", 14);
       addToast("MISALIGNED!", c.cx, c.cy - 44, "#f43f5e");
@@ -518,6 +521,7 @@
     if (!isInBeatWindow(relay)) {
       c.failTimer = 0.6;
       c.angularVelocity = -c.angularVelocity * 0.4;
+      if (levelConfig.number >= 4) momentum = Math.max(0, momentum - 20);
       addPulse(c.cx, c.cy, "#fb923c");
       emitParticles(c.cx, c.cy, "#fb923c", 14);
       addToast("OFF BEAT!", c.cx, c.cy - 44, "#fb923c");
@@ -528,6 +532,7 @@
     c.charge = 0;
     c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
     relay.overdriveTimer = 2.5;
+    if (levelConfig.number >= 4) momentum = Math.min(100, momentum + 25);
     if (levelConfig.number >= 3) {
       relay.syncCount = Math.min(relay.targetSyncs, (relay.syncCount || 0) + 1);
       relay.synced = relay.syncCount >= relay.targetSyncs;
@@ -708,6 +713,15 @@
 
     elapsedTime += dt;
     player.vaneAngle += dt * (player.dashTimer > 0 ? 18 : 6);
+
+    if (levelConfig.number >= 4) {
+      momentum = Math.max(0, momentum - 2.2 * dt);
+      if (momentum <= 0) {
+        state = GAME_STATE.GAME_OVER;
+        updateHud();
+        return;
+      }
+    }
 
     if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
     if (player.dashCooldownTimer > 0) player.dashCooldownTimer = Math.max(0, player.dashCooldownTimer - dt);
@@ -1205,6 +1219,41 @@
     }
   }
 
+  function drawMomentumMeter() {
+    if (levelConfig.number < 4) return;
+    const barW = 160;
+    const barH = 10;
+    const x = 18;
+    const y = 18;
+    const pct = Math.max(0, Math.min(1, momentum / 100));
+    const isLow = momentum < 30;
+    const blink = isLow && Math.floor(windTime * 8) % 2 === 0;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(27, 23, 19, 0.9)";
+    ctx.strokeStyle = isLow ? "#f43f5e" : "#8c6a38";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isLow ? (blink ? "#f43f5e" : "#fb7185") : momentum < 55 ? "#f5d076" : "#34d399";
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 2, Math.max(0, (barW - 4) * pct), barH - 4, 3);
+    ctx.fill();
+
+    ctx.fillStyle = isLow ? "#f43f5e" : "#f4ebd9";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(
+      isLow ? `LOW MOMENTUM! (${Math.ceil(momentum)}%)` : `MOMENTUM: ${Math.ceil(momentum)}%`,
+      x,
+      y + barH + 14
+    );
+    ctx.restore();
+  }
+
   function drawTrainingGuide() {
     if (state !== GAME_STATE.PLAYING) return;
     const crank = cranks[0];
@@ -1254,6 +1303,7 @@
     drawWindStreaks();
     drawConduits();
     drawMasterBeat();
+    drawMomentumMeter();
     drawTrainingGuide();
 
     for (const g of gears) drawGear(g);
