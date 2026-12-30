@@ -81,6 +81,8 @@
   let cores = [];
   let particles = [];
   let windStreaks = [];
+  let lullZones = [];
+  let spawnLullTimer = 4.5;
 
   // Wind-powered mechanical environment structures
   const gears = [
@@ -245,6 +247,8 @@
     particles = [];
     feedbackToasts = [];
     pulses = [];
+    lullZones = [];
+    spawnLullTimer = 4.0;
 
     setupLevel(levelConfig.number);
     victoryOverlay.classList.add("hidden");
@@ -473,7 +477,51 @@
       if (c.failTimer > 0) c.failTimer = Math.max(0, c.failTimer - dt);
     }
     for (const belt of conveyors) {
-      belt.offset = (belt.offset + belt.speed * windFactor * belt.dir * dt) % 24;
+      let beltSlow = 1;
+      for (const lz of lullZones) {
+        if (
+          lz.warningTimer <= 0 &&
+          lz.x + lz.r > belt.x &&
+          lz.x - lz.r < belt.x + belt.width &&
+          lz.y + lz.r > belt.y &&
+          lz.y - lz.r < belt.y + belt.height
+        ) {
+          beltSlow = 0.3;
+          break;
+        }
+      }
+      belt.slowFactor = beltSlow;
+      belt.offset = (belt.offset + belt.speed * beltSlow * windFactor * belt.dir * dt) % 24;
+    }
+
+    if (state === GAME_STATE.PLAYING && levelConfig.number >= 2) {
+      spawnLullTimer -= dt;
+      if (spawnLullTimer <= 0 && lullZones.length < 2) {
+        lullZones.push({
+          x: 180 + Math.random() * (LOGICAL_WIDTH - 360),
+          y: 140 + Math.random() * (LOGICAL_HEIGHT - 280),
+          r: 72,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 25),
+          vy: (Math.random() - 0.5) * 20,
+          warningTimer: 1.4,
+          activeTimer: 6.0,
+        });
+        spawnLullTimer = 7.5;
+      }
+    }
+
+    for (let i = lullZones.length - 1; i >= 0; i--) {
+      const lz = lullZones[i];
+      if (lz.warningTimer > 0) {
+        lz.warningTimer = Math.max(0, lz.warningTimer - dt);
+      } else {
+        lz.x += lz.vx * dt;
+        lz.y += lz.vy * dt;
+        lz.activeTimer -= dt;
+        if (lz.activeTimer <= 0 || lz.x < -lz.r || lz.x > LOGICAL_WIDTH + lz.r) {
+          lullZones.splice(i, 1);
+        }
+      }
     }
     for (const relay of relayStations) {
       const boost = relay.overdriveTimer > 0 ? 2.8 : 1;
@@ -803,11 +851,11 @@
       ctx.fill();
     }
 
-    ctx.fillStyle = "#f5d076";
+    ctx.fillStyle = belt.slowFactor < 1 ? "#94a3b8" : "#f5d076";
     ctx.font = "700 11px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      belt.dir > 0 ? "DIR: >>>" : "DIR: <<<",
+      (belt.dir > 0 ? "DIR: >>>" : "DIR: <<<") + (belt.slowFactor < 1 ? " (SLOWED)" : ""),
       belt.x + belt.width / 2,
       belt.y - 6
     );
@@ -920,6 +968,41 @@
     ctx.restore();
   }
 
+  function drawLullZones() {
+    for (const lz of lullZones) {
+      ctx.save();
+      if (lz.warningTimer > 0) {
+        const blink = Math.floor(lz.warningTimer * 8) % 2 === 0;
+        ctx.strokeStyle = blink ? "#fb923c" : "#f5d076";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(lz.x, lz.y, lz.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#fb923c";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("GUST-LULL INCOMING", lz.x, lz.y - lz.r - 8);
+      } else {
+        ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(lz.x, lz.y, lz.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("GUST-LULL ZONE", lz.x, lz.y - lz.r - 8);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawTrainingGuide() {
     if (state !== GAME_STATE.PLAYING) return;
     const crank = cranks[0];
@@ -974,6 +1057,7 @@
     for (const g of gears) drawGear(g);
     cranks.forEach((c, idx) => drawCrank(c, idx));
     for (const belt of conveyors) drawConveyor(belt);
+    drawLullZones();
     for (const relay of relayStations) drawRelayStation(relay);
 
     for (const p of pulses) {
