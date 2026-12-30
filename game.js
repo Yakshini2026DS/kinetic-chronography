@@ -245,10 +245,10 @@
         { x: 120, y: 360, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A", beatCenter: 0.28, windowHalfWidth: 0.13, syncCount: 0, targetSyncs: 2 },
         { x: 780, y: 360, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B", beatCenter: 0.72, windowHalfWidth: 0.13, syncCount: 0, targetSyncs: 2 },
       ];
-    } else {
-      levelConfig.name = `LEVEL ${levelNum}: STORM CHALLENGE`;
+    } else if (levelNum === 4) {
+      levelConfig.name = "LEVEL 4: STORM CHALLENGE";
       levelConfig.targetSyncs = 6;
-      masterBeat.bpm = Math.min(112, 92 + (levelNum - 4) * 6);
+      masterBeat.bpm = 92;
       masterBeat.windowHalfWidth = 0.11;
 
       cranks = [
@@ -319,6 +319,81 @@
         { x: 105, y: 320, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A", beatCenter: 0.2, windowHalfWidth: 0.11, syncCount: 0, targetSyncs: 2 },
         { x: 795, y: 320, pulse: 1.4, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B", beatCenter: 0.5, windowHalfWidth: 0.11, syncCount: 0, targetSyncs: 2 },
         { x: 450, y: 105, pulse: 2.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY C", beatCenter: 0.8, windowHalfWidth: 0.11, syncCount: 0, targetSyncs: 2 },
+      ];
+    } else {
+      levelConfig.name = `LEVEL ${levelNum}: MASTER CHRONOGRAPH`;
+      levelConfig.targetSyncs = 9;
+      masterBeat.bpm = Math.min(120, 104 + (levelNum - 5) * 6);
+      masterBeat.windowHalfWidth = 0.1;
+
+      cranks = [
+        {
+          id: 1,
+          label: "CRANK A",
+          cx: 130,
+          cy: 125,
+          r: 28,
+          rodLen: 100,
+          angle: 0,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.3,
+          tolerance: 0.24,
+          speed: 0.55,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 0,
+          conveyorIndex: 0,
+        },
+        {
+          id: 2,
+          label: "CRANK B",
+          cx: 770,
+          cy: 125,
+          r: 28,
+          rodLen: 100,
+          angle: 1.3,
+          angularVelocity: 0,
+          targetAngle: -Math.PI * 0.55,
+          tolerance: 0.24,
+          speed: -0.52,
+          axis: "y",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 1,
+          conveyorIndex: 1,
+        },
+        {
+          id: 3,
+          label: "CRANK C",
+          cx: 450,
+          cy: 455,
+          r: 28,
+          rodLen: 95,
+          angle: 2.1,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.8,
+          tolerance: 0.24,
+          speed: 0.58,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 2,
+          conveyorIndex: 2,
+        },
+      ];
+      conveyors = [
+        { x: 200, y: 155, width: 500, height: 22, speed: 92, offset: 0, dir: 1 },
+        { x: 200, y: 270, width: 500, height: 22, speed: 96, offset: 0, dir: -1 },
+        { x: 200, y: 380, width: 500, height: 22, speed: 90, offset: 0, dir: 1 },
+      ];
+      relayStations = [
+        { x: 105, y: 320, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A", beatCenter: 0.18, windowHalfWidth: 0.1, syncCount: 0, targetSyncs: 3 },
+        { x: 795, y: 320, pulse: 1.4, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B", beatCenter: 0.5, windowHalfWidth: 0.1, syncCount: 0, targetSyncs: 3 },
+        { x: 450, y: 105, pulse: 2.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY C", beatCenter: 0.82, windowHalfWidth: 0.1, syncCount: 0, targetSyncs: 3 },
       ];
     }
     selectedCrankIndex = 0;
