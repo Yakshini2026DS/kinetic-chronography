@@ -134,13 +134,13 @@
         { x: 230, y: 135, width: 440, height: 22, speed: 36, offset: 0, dir: 1 },
       ];
       relayStations = [
-        { x: 680, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
+        { x: 680, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A" },
       ];
-    } else {
-      levelConfig.name = `LEVEL ${levelNum}: CONVEYOR SYSTEM`;
-      levelConfig.targetSyncs = 5 + (levelNum - 2) * 2;
-      masterBeat.bpm = Math.min(96, 64 + (levelNum - 2) * 8);
-      masterBeat.windowHalfWidth = Math.max(0.14, 0.19 - (levelNum - 2) * 0.015);
+    } else if (levelNum === 2) {
+      levelConfig.name = "LEVEL 2: CONVEYOR SYSTEM";
+      levelConfig.targetSyncs = 5;
+      masterBeat.bpm = 64;
+      masterBeat.windowHalfWidth = 0.19;
 
       cranks = [
         {
@@ -187,8 +187,62 @@
         { x: 210, y: 400, width: 480, height: 24, speed: 74, offset: 0, dir: -1 },
       ];
       relayStations = [
-        { x: 105, y: 300, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
-        { x: 795, y: 300, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0 },
+        { x: 105, y: 300, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A" },
+        { x: 795, y: 300, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B" },
+      ];
+    } else {
+      levelConfig.name = `LEVEL ${levelNum}: TWIN RELAYS`;
+      levelConfig.targetSyncs = 2;
+      masterBeat.bpm = Math.min(96, 76 + (levelNum - 3) * 8);
+      masterBeat.windowHalfWidth = Math.max(0.14, 0.17 - (levelNum - 3) * 0.015);
+
+      cranks = [
+        {
+          id: 1,
+          label: "CRANK A",
+          cx: 150,
+          cy: 140,
+          r: 30,
+          rodLen: 110,
+          angle: 0,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.35,
+          tolerance: 0.28,
+          speed: 0.4,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 0,
+          conveyorIndex: 0,
+        },
+        {
+          id: 2,
+          label: "CRANK B",
+          cx: 750,
+          cy: 140,
+          r: 32,
+          rodLen: 105,
+          angle: 1.4,
+          angularVelocity: 0,
+          targetAngle: -Math.PI * 0.55,
+          tolerance: 0.28,
+          speed: -0.38,
+          axis: "y",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 1,
+          conveyorIndex: 1,
+        },
+      ];
+      conveyors = [
+        { x: 220, y: 185, width: 460, height: 22, speed: 64, offset: 0, dir: 1 },
+        { x: 220, y: 390, width: 460, height: 22, speed: 64, offset: 0, dir: -1 },
+      ];
+      relayStations = [
+        { x: 120, y: 360, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A" },
+        { x: 780, y: 360, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B" },
       ];
     }
     selectedCrankIndex = 0;
@@ -397,7 +451,16 @@
     c.charge = 0;
     c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
     relay.overdriveTimer = 2.5;
-    masterBeat.syncCount += 1;
+    if (!relay.synced) {
+      relay.synced = true;
+      if (levelConfig.number >= 3) {
+        masterBeat.syncCount = relayStations.filter((r) => r.synced).length;
+      } else {
+        masterBeat.syncCount += 1;
+      }
+    } else if (levelConfig.number < 3) {
+      masterBeat.syncCount += 1;
+    }
     score += 250;
 
     if (levelConfig.number >= 2 && masterBeat.syncCount % 3 === 0) {
@@ -410,7 +473,12 @@
       belt.dir *= -1;
     }
 
-    if (masterBeat.syncCount >= levelConfig.targetSyncs && !levelConfig.completed) {
+    const isComplete =
+      levelConfig.number >= 3
+        ? relayStations.every((r) => r.synced)
+        : masterBeat.syncCount >= levelConfig.targetSyncs;
+
+    if (isComplete && !levelConfig.completed) {
       levelConfig.completed = true;
       state = GAME_STATE.VICTORY;
       victoryTitleEl.textContent = `LEVEL ${levelConfig.number} COMPLETE!`;
@@ -901,6 +969,13 @@
     ctx.beginPath();
     ctx.arc(0, 0, 5, 0, Math.PI * 2);
     ctx.fill();
+
+    if (relay.label) {
+      ctx.fillStyle = relay.synced ? "#34d399" : "#b5a48b";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(relay.synced ? `${relay.label} [SYNCED]` : relay.label, 0, 38);
+    }
 
     ctx.restore();
   }
