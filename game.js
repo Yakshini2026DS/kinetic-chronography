@@ -241,8 +241,8 @@
         { x: 220, y: 390, width: 460, height: 22, speed: 64, offset: 0, dir: -1 },
       ];
       relayStations = [
-        { x: 120, y: 360, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A" },
-        { x: 780, y: 360, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B" },
+        { x: 120, y: 360, pulse: 0, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY A", beatCenter: 0.28, windowHalfWidth: 0.13, syncCount: 0, targetSyncs: 2 },
+        { x: 780, y: 360, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0, synced: false, label: "RELAY B", beatCenter: 0.72, windowHalfWidth: 0.13, syncCount: 0, targetSyncs: 2 },
       ];
     }
     selectedCrankIndex = 0;
@@ -407,8 +407,10 @@
     return normalizeAngleDiff(c.angle, c.targetAngle) <= c.tolerance;
   }
 
-  function isInBeatWindow() {
-    return Math.abs(masterBeat.phase - 0.5) <= masterBeat.windowHalfWidth;
+  function isInBeatWindow(relay) {
+    const center = relay && relay.beatCenter !== undefined ? relay.beatCenter : 0.5;
+    const halfW = relay && relay.windowHalfWidth !== undefined ? relay.windowHalfWidth : masterBeat.windowHalfWidth;
+    return Math.abs(masterBeat.phase - center) <= halfW;
   }
 
   function rotateCrank(index, deltaAngle) {
@@ -438,7 +440,7 @@
       return;
     }
 
-    if (!isInBeatWindow()) {
+    if (!isInBeatWindow(relay)) {
       c.failTimer = 0.6;
       c.angularVelocity = -c.angularVelocity * 0.4;
       addPulse(c.cx, c.cy, "#fb923c");
@@ -451,14 +453,11 @@
     c.charge = 0;
     c.targetAngle = (Math.random() - 0.5) * Math.PI * 2;
     relay.overdriveTimer = 2.5;
-    if (!relay.synced) {
-      relay.synced = true;
-      if (levelConfig.number >= 3) {
-        masterBeat.syncCount = relayStations.filter((r) => r.synced).length;
-      } else {
-        masterBeat.syncCount += 1;
-      }
-    } else if (levelConfig.number < 3) {
+    if (levelConfig.number >= 3) {
+      relay.syncCount = Math.min(relay.targetSyncs, (relay.syncCount || 0) + 1);
+      relay.synced = relay.syncCount >= relay.targetSyncs;
+      masterBeat.syncCount = relayStations.reduce((sum, r) => sum + (r.syncCount || 0), 0);
+    } else {
       masterBeat.syncCount += 1;
     }
     score += 250;
@@ -974,7 +973,22 @@
       ctx.fillStyle = relay.synced ? "#34d399" : "#b5a48b";
       ctx.font = "700 11px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(relay.synced ? `${relay.label} [SYNCED]` : relay.label, 0, 38);
+      const labelText =
+        levelConfig.number >= 3
+          ? `${relay.label} (${relay.syncCount || 0}/${relay.targetSyncs || 2})`
+          : relay.synced
+          ? `${relay.label} [SYNCED]`
+          : relay.label;
+      ctx.fillText(labelText, 0, 38);
+
+      if (levelConfig.number >= 3) {
+        const pw = 56;
+        const pct = Math.min(1, (relay.syncCount || 0) / (relay.targetSyncs || 2));
+        ctx.fillStyle = "rgba(27, 23, 19, 0.85)";
+        ctx.fillRect(-pw / 2, 44, pw, 5);
+        ctx.fillStyle = relay.synced ? "#34d399" : "#5eead4";
+        ctx.fillRect(-pw / 2, 44, pw * pct, 5);
+      }
     }
 
     ctx.restore();
@@ -998,7 +1012,10 @@
     const barH = 14;
     const x = (LOGICAL_WIDTH - barW) / 2;
     const y = 18;
-    const inWindow = isInBeatWindow();
+    const inWindow =
+      levelConfig.number >= 3
+        ? relayStations.some((r) => isInBeatWindow(r))
+        : isInBeatWindow();
 
     ctx.save();
     // Outer brass housing
@@ -1010,11 +1027,25 @@
     ctx.fill();
     ctx.stroke();
 
-    // Sync window zone
-    const winW = barW * (masterBeat.windowHalfWidth * 2);
-    const winX = x + (barW - winW) / 2;
-    ctx.fillStyle = inWindow ? "rgba(52, 211, 153, 0.45)" : "rgba(94, 234, 212, 0.22)";
-    ctx.fillRect(winX, y + 2, winW, barH - 4);
+    // Sync window zone(s)
+    if (levelConfig.number >= 3) {
+      for (const r of relayStations) {
+        const winW = barW * (r.windowHalfWidth * 2);
+        const winX = x + r.beatCenter * barW - winW / 2;
+        const rIn = isInBeatWindow(r);
+        ctx.fillStyle = rIn ? "rgba(52, 211, 153, 0.5)" : "rgba(94, 234, 212, 0.22)";
+        ctx.fillRect(winX, y + 2, winW, barH - 4);
+        ctx.fillStyle = rIn ? "#34d399" : "#f5d076";
+        ctx.font = "700 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(r.label.slice(-1), x + r.beatCenter * barW, y + 10);
+      }
+    } else {
+      const winW = barW * (masterBeat.windowHalfWidth * 2);
+      const winX = x + (barW - winW) / 2;
+      ctx.fillStyle = inWindow ? "rgba(52, 211, 153, 0.45)" : "rgba(94, 234, 212, 0.22)";
+      ctx.fillRect(winX, y + 2, winW, barH - 4);
+    }
 
     // Moving timing needle
     const needleX = x + masterBeat.phase * barW;
