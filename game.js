@@ -192,7 +192,7 @@
       ];
     } else {
       levelConfig.name = `LEVEL ${levelNum}: TWIN RELAYS`;
-      levelConfig.targetSyncs = 2;
+      levelConfig.targetSyncs = 4;
       masterBeat.bpm = Math.min(96, 76 + (levelNum - 3) * 8);
       masterBeat.windowHalfWidth = Math.max(0.14, 0.17 - (levelNum - 3) * 0.015);
 
