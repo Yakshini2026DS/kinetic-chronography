@@ -92,35 +92,107 @@
     { x: 760, y: 445, r: 56, teeth: 14, speed: 0.5, angle: 0.2, color: "#75572c", rim: "#b68b48" },
   ];
 
-  const cranks = [
-    {
-      id: 1,
-      label: "CRANK A",
-      cx: 220,
-      cy: 280,
-      r: 34,
-      rodLen: 115,
-      angle: 0,
-      angularVelocity: 0,
-      targetAngle: Math.PI * 0.25,
-      tolerance: 0.34,
-      speed: 0.22,
-      axis: "x",
-      charge: 0,
-      activeTimer: 0,
-      failTimer: 0,
-      relayIndex: 0,
-      conveyorIndex: 0,
-    },
-  ];
+  let cranks = [];
+  let conveyors = [];
+  let relayStations = [];
 
-  const conveyors = [
-    { x: 230, y: 135, width: 440, height: 22, speed: 36, offset: 0, dir: 1 },
-  ];
+  function setupLevel(levelNum) {
+    levelConfig.number = levelNum;
+    levelConfig.completed = false;
+    masterBeat.syncCount = 0;
 
-  const relayStations = [
-    { x: 680, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
-  ];
+    if (levelNum === 1) {
+      levelConfig.name = "LEVEL 1: BASIC TRAINING";
+      levelConfig.targetSyncs = 3;
+      masterBeat.bpm = 48;
+      masterBeat.windowHalfWidth = 0.22;
+
+      cranks = [
+        {
+          id: 1,
+          label: "CRANK A",
+          cx: 220,
+          cy: 280,
+          r: 34,
+          rodLen: 115,
+          angle: 0,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.25,
+          tolerance: 0.34,
+          speed: 0.22,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 0,
+          conveyorIndex: 0,
+        },
+      ];
+      conveyors = [
+        { x: 230, y: 135, width: 440, height: 22, speed: 36, offset: 0, dir: 1 },
+      ];
+      relayStations = [
+        { x: 680, y: 280, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
+      ];
+    } else {
+      levelConfig.name = `LEVEL ${levelNum}: CONVEYOR SYSTEM`;
+      levelConfig.targetSyncs = 5 + (levelNum - 2) * 2;
+      masterBeat.bpm = Math.min(96, 64 + (levelNum - 2) * 8);
+      masterBeat.windowHalfWidth = Math.max(0.14, 0.19 - (levelNum - 2) * 0.015);
+
+      cranks = [
+        {
+          id: 1,
+          label: "CRANK A",
+          cx: 130,
+          cy: 120,
+          r: 30,
+          rodLen: 110,
+          angle: 0,
+          angularVelocity: 0,
+          targetAngle: Math.PI * 0.25,
+          tolerance: 0.3,
+          speed: 0.35,
+          axis: "x",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 0,
+          conveyorIndex: 0,
+        },
+        {
+          id: 2,
+          label: "CRANK B",
+          cx: 770,
+          cy: 120,
+          r: 32,
+          rodLen: 105,
+          angle: 1.2,
+          angularVelocity: 0,
+          targetAngle: -Math.PI * 0.65,
+          tolerance: 0.3,
+          speed: -0.32,
+          axis: "y",
+          charge: 0,
+          activeTimer: 0,
+          failTimer: 0,
+          relayIndex: 1,
+          conveyorIndex: 1,
+        },
+      ];
+      conveyors = [
+        { x: 210, y: 155, width: 480, height: 24, speed: 68, offset: 0, dir: 1 },
+        { x: 210, y: 400, width: 480, height: 24, speed: 74, offset: 0, dir: -1 },
+      ];
+      relayStations = [
+        { x: 105, y: 300, pulse: 0, rotorAngle: 0, overdriveTimer: 0 },
+        { x: 795, y: 300, pulse: 1.8, rotorAngle: 0, overdriveTimer: 0 },
+      ];
+    }
+    selectedCrankIndex = 0;
+  }
+
+  setupLevel(1);
 
   function initWind() {
     windStreaks = Array.from({ length: 28 }, () => ({
@@ -174,17 +246,8 @@
     feedbackToasts = [];
     pulses = [];
 
-    masterBeat.syncCount = 0;
-    levelConfig.completed = false;
+    setupLevel(levelConfig.number);
     victoryOverlay.classList.add("hidden");
-
-    for (const c of cranks) {
-      c.charge = 0;
-      c.activeTimer = 0;
-    }
-    for (const r of relayStations) {
-      r.overdriveTimer = 0;
-    }
 
     player.x = LOGICAL_WIDTH / 2;
     player.y = LOGICAL_HEIGHT / 2;
@@ -1107,10 +1170,7 @@
   });
 
   nextLevelBtn.addEventListener("click", () => {
-    levelConfig.number += 1;
-    levelConfig.targetSyncs += 2;
-    masterBeat.bpm = Math.min(96, masterBeat.bpm + 12);
-    masterBeat.windowHalfWidth = Math.max(0.14, masterBeat.windowHalfWidth - 0.02);
+    setupLevel(levelConfig.number + 1);
     startGame();
   });
 
